@@ -1,0 +1,6 @@
+{
+  "name": "IRONSHARD // Tactical Arena",
+  "description": "3D multiplayer tactical shooter with customizable weapons, large destructible maps, cross-platform controls, real-time WebRTC voice chat, matchmaking, and server-authoritative anti-cheat.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
