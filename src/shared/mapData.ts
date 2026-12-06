@@ -17,12 +17,12 @@ import type {
 } from './types.ts';
 
 export const ARENA_HALF_SIZE = 135;
-// Slightly compact tactical player proportions so 1-storey and 2-storey houses feel grand & realistic
-export const PLAYER_RADIUS = 0.42;
-export const PLAYER_EYE_HEIGHT = 1.32;
-export const PLAYER_CROUCH_EYE_HEIGHT = 0.84;
-export const PLAYER_HEIGHT = 1.48;
-export const PLAYER_VISUAL_SCALE = 0.82;
+// Compact realistic player proportions so 1-storey and 2-storey houses feel towering & grand
+export const PLAYER_RADIUS = 0.34;
+export const PLAYER_EYE_HEIGHT = 1.06;
+export const PLAYER_CROUCH_EYE_HEIGHT = 0.68;
+export const PLAYER_HEIGHT = 1.18;
+export const PLAYER_VISUAL_SCALE = 0.64;
 export const PLANE_ALTITUDE = 54;
 
 export interface SpawnPoint {
@@ -686,7 +686,7 @@ export function resolveHorizontalCollision(
   let nz = Math.max(-ARENA_HALF_SIZE + radius, Math.min(ARENA_HALF_SIZE - radius, z));
 
   const checkBox = (box: AabbBox) => {
-    if (y + PLAYER_HEIGHT <= box.minY || y + 0.52 >= box.maxY) return;
+    if (y + PLAYER_HEIGHT <= box.minY || y + 0.42 >= box.maxY) return;
     const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
     const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
     const dx = nx - closestX;

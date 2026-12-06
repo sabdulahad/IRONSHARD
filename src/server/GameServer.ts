@@ -11,6 +11,7 @@ import {
   PLANE_ALTITUDE,
   PLAYER_CROUCH_EYE_HEIGHT,
   PLAYER_EYE_HEIGHT,
+  PLAYER_HEIGHT,
   PLAYER_RADIUS,
   raycastArenaWorld,
   resolveHorizontalCollision,
@@ -351,9 +352,9 @@ export class GameServer {
         if (!player || !player.alive || player.dropPhase !== 'plane') return;
 
         player.dropPhase = 'freefall';
-        player.x = room.plane.x;
-        player.y = room.plane.y - 2.0;
-        player.z = room.plane.z;
+        player.x = room.plane.x + Math.sin(room.plane.yaw) * 10.5;
+        player.y = room.plane.y - 4.5;
+        player.z = room.plane.z + Math.cos(room.plane.yaw) * 10.5;
         player.spawnProtectedUntil = now + 8000;
         room.antiCheat.resetPosition(player.id, { x: player.x, y: player.y, z: player.z }, now);
         this.send(session.ws, {
@@ -1327,7 +1328,7 @@ export class GameServer {
       }
       if (now < target.spawnProtectedUntil) continue;
 
-      const bodyHeight = target.crouching ? 1.02 : 1.5;
+      const bodyHeight = target.crouching ? 0.8 : PLAYER_HEIGHT;
       const toTargetX = target.x - origin.x;
       const toTargetY = target.y + bodyHeight * 0.55 - origin.y;
       const toTargetZ = target.z - origin.z;
@@ -1341,10 +1342,10 @@ export class GameServer {
 
       const horizErr = Math.hypot(closestX - target.x, closestZ - target.z);
       const vertErr = closestY - target.y;
-      if (horizErr <= 0.56 && vertErr >= 0 && vertErr <= bodyHeight + 0.14) {
+      if (horizErr <= 0.46 && vertErr >= 0 && vertErr <= bodyHeight + 0.12) {
         hitDist = proj;
         hitPlayer = target;
-        hitHead = vertErr >= bodyHeight - 0.32;
+        hitHead = vertErr >= bodyHeight - 0.25;
       }
     }
 
@@ -1740,7 +1741,7 @@ export class GameServer {
       const eyeOrigin: Vec3 = { x: bot.x, y: bot.y + PLAYER_EYE_HEIGHT, z: bot.z };
       const targetPos: Vec3 = {
         x: nearestEnemy.x,
-        y: nearestEnemy.y + 1.05,
+        y: nearestEnemy.y + PLAYER_HEIGHT * 0.72,
         z: nearestEnemy.z,
       };
       const aimX = targetPos.x - eyeOrigin.x;

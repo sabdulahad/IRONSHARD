@@ -10,6 +10,7 @@ import {
   PLAYER_CROUCH_EYE_HEIGHT,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
+  PLAYER_VISUAL_SCALE,
   raycastArenaWorld,
   resolveHorizontalCollision,
   STATIC_OBSTACLES,
@@ -63,6 +64,7 @@ export interface HudTelemetry {
   reloadProgress: number;
   grenades: number;
   ads: boolean;
+  crouching: boolean;
   alive: boolean;
   dropPhase: DropPhase;
   altitude: number;
@@ -155,6 +157,11 @@ interface RemoteActorVisual {
   targetPos: THREE.Vector3;
   targetYaw: number;
   walkPhase: number;
+  animSpeed: number;
+  crouchBlend: number;
+  crouching: boolean;
+  dropPhase: DropPhase;
+  pitch: number;
 }
 
 export class ArenaEngine {
@@ -274,7 +281,9 @@ export class ArenaEngine {
   private mouseFireHeld = false;
   private touchMoveVec = { x: 0, y: 0 };
   private touchFireHeld = false;
+  private touchBraking = false;
   private pointerLocked = false;
+  private lastPointerLockExitAt = 0;
   private netSyncAccum = 0;
   private telemetryAccum = 0;
 
@@ -560,6 +569,7 @@ export class ArenaEngine {
     this.touchFireHeld = false;
 
     if (nextMode !== 'playing' && document.pointerLockElement === this.renderer.domElement) {
+      this.lastPointerLockExitAt = performance.now();
       document.exitPointerLock?.();
     }
 
@@ -602,12 +612,19 @@ export class ArenaEngine {
   }
 
   public requestPointerLock(): void {
-    if (this.mode === 'playing' && this.inputMode === 'keyboard-mouse') {
-      try {
-        this.renderer.domElement.requestPointerLock?.();
-      } catch {
-        // Ignore in headless environments
+    if (this.mode !== 'playing' || this.inputMode !== 'keyboard-mouse') return;
+    if (document.pointerLockElement === this.renderer.domElement) return;
+    // Respect Chromium's pointer lock re-entry cooldown after Esc / exitPointerLock
+    if (performance.now() - this.lastPointerLockExitAt < 1350) return;
+    try {
+      const result = this.renderer.domElement.requestPointerLock?.() as unknown;
+      if (result && typeof (result as Promise<unknown>).catch === 'function') {
+        (result as Promise<unknown>).catch(() => {
+          // Ignore browser pointer-lock cooldown or iframe gesture rejections safely
+        });
       }
+    } catch {
+      // Ignore in headless environments
     }
   }
 
@@ -713,9 +730,11 @@ export class ArenaEngine {
   public triggerEjectFromPlane(): void {
     if (this.mode !== 'playing' || !this.alive || this.dropPhase !== 'plane') return;
     this.dropPhase = 'freefall';
-    this.pos.set(this.planeState.x, this.planeState.y - 2.0, this.planeState.z);
-    this.vel.set(0, -6, 0);
-    this.pitch = -0.3;
+    const tailX = Math.sin(this.planeState.yaw) * 10.5;
+    const tailZ = Math.cos(this.planeState.yaw) * 10.5;
+    this.pos.set(this.planeState.x + tailX, this.planeState.y - 4.5, this.planeState.z + tailZ);
+    this.vel.set(0, -9, 0);
+    this.pitch = -0.35;
     this.callbacks.onEjectPlane();
     this.emitTelemetry();
   }
@@ -799,12 +818,38 @@ export class ArenaEngine {
     this.updateViewmodelVisibility();
   }
 
-  public setTouchControls(moveX: number, moveY: number, lookDx: number, lookDy: number, firing: boolean): void {
+  public setTouchMove(moveX: number, moveY: number): void {
     this.touchMoveVec.x = moveX;
     this.touchMoveVec.y = moveY;
-    this.yaw -= lookDx * 0.0045;
-    this.pitch = Math.max(-1.42, Math.min(1.42, this.pitch - lookDy * 0.0045));
+  }
+
+  public setTouchLook(lookDx: number, lookDy: number): void {
+    const sens = this.ads ? 0.0032 : 0.0055;
+    this.yaw -= lookDx * sens;
+    this.pitch = Math.max(-1.42, Math.min(1.42, this.pitch - lookDy * sens));
+  }
+
+  public setTouchFiring(firing: boolean): void {
     this.touchFireHeld = firing;
+  }
+
+  public setTouchBraking(braking: boolean): void {
+    this.touchBraking = braking;
+  }
+
+  public triggerTouchAds(): void {
+    if (this.mode !== 'playing' || !this.alive || this.dropPhase !== 'landed' || this.vehicleId) {
+      this.ads = false;
+      return;
+    }
+    this.ads = !this.ads;
+  }
+
+  public triggerTouchCrouch(): void {
+    if (this.mode !== 'playing' || !this.alive || this.dropPhase !== 'landed' || this.vehicleId) {
+      return;
+    }
+    this.crouching = !this.crouching;
   }
 
   public triggerTouchJump(): void {
@@ -820,6 +865,7 @@ export class ArenaEngine {
   }
 
   public triggerTouchReload(): void {
+    this.ads = false;
     this.startReload();
   }
 
@@ -1202,21 +1248,25 @@ export class ArenaEngine {
         targetPos: new THREE.Vector3(p.x, p.y, p.z),
         targetYaw: p.yaw,
         walkPhase: 0,
+        animSpeed: 0,
+        crouchBlend: p.crouching ? 1 : 0,
+        crouching: p.crouching,
+        dropPhase: p.dropPhase,
+        pitch: p.pitch,
       };
       this.remoteActors.set(p.id, actor);
     }
 
     actor.targetPos.set(p.x, p.y, p.z);
     actor.targetYaw = p.yaw;
+    actor.crouching = p.crouching;
+    actor.dropPhase = p.dropPhase;
+    actor.pitch = p.pitch;
     // Hide inside plane or inside vehicles
     actor.rig.root.visible = p.alive && p.dropPhase !== 'plane' && !p.vehicleId;
     actor.rig.parachute.visible = p.alive && p.dropPhase === 'parachute';
     actor.rig.telegraphBeam.visible = p.alive && p.dropPhase === 'landed' && p.telegraphing;
-    actor.rig.root.scale.set(
-      0.82,
-      p.crouching ? 0.82 * 0.72 : 0.82,
-      0.82
-    );
+    actor.rig.root.scale.setScalar(PLAYER_VISUAL_SCALE);
   }
 
   private resetDestructiblesFromData(list: DestructibleStructure[]): void {
@@ -1255,6 +1305,7 @@ export class ArenaEngine {
     window.addEventListener('blur', this.onWindowBlur);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
     window.addEventListener('mousemove', this.onMouseMove);
     this.renderer.domElement.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -1266,7 +1317,16 @@ export class ArenaEngine {
   };
 
   private onPointerLockChange = () => {
+    const wasLocked = this.pointerLocked;
     this.pointerLocked = document.pointerLockElement === this.renderer.domElement;
+    if (wasLocked && !this.pointerLocked) {
+      this.lastPointerLockExitAt = performance.now();
+    }
+  };
+
+  private onPointerLockError = () => {
+    this.pointerLocked = false;
+    this.lastPointerLockExitAt = performance.now();
   };
 
   private onWindowBlur = () => {
@@ -1350,7 +1410,7 @@ export class ArenaEngine {
   };
 
   private onMouseDown = (e: MouseEvent) => {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.inputMode === 'touch') return;
     if (e.button === 0) {
       if (!this.pointerLocked && this.inputMode === 'keyboard-mouse') {
         this.requestPointerLock();
@@ -1639,7 +1699,7 @@ export class ArenaEngine {
       const veh = this.vehicles.get(this.vehicleId);
       const maxForward = 23.0;
       const maxReverse = -10.5;
-      const braking = this.heldKeys.has('Space');
+      const braking = this.heldKeys.has('Space') || this.touchBraking;
 
       if (braking) {
         this.carSpeed = THREE.MathUtils.damp(this.carSpeed, 0, 7.5, dt);
@@ -1957,6 +2017,7 @@ export class ArenaEngine {
       reloadProgress: this.reloading ? 1 - Math.max(0, this.reloadTimer) / stats.reloadTimeSec : 0,
       grenades: this.grenades,
       ads: this.ads,
+      crouching: this.crouching,
       alive: this.alive,
       dropPhase: this.dropPhase,
       altitude: Math.max(0, Math.round(this.pos.y)),
@@ -2002,15 +2063,30 @@ export class ArenaEngine {
       }
     }
 
-    // Remote operators
+    // Remote operators with flexible joint articulation
+    const timeSec = this.lastTimeMs * 0.001;
+    const safeDt = Math.max(0.001, dt);
     for (const actor of this.remoteActors.values()) {
       const prevX = actor.rig.root.position.x;
       const prevZ = actor.rig.root.position.z;
       actor.rig.root.position.lerp(actor.targetPos, smooth);
       const moved = Math.hypot(actor.rig.root.position.x - prevX, actor.rig.root.position.z - prevZ);
-      actor.walkPhase += moved * 2.5;
-      actor.rig.leftLeg.rotation.x = Math.sin(actor.walkPhase) * 0.45;
-      actor.rig.rightLeg.rotation.x = -Math.sin(actor.walkPhase) * 0.45;
+      const instSpeed = Math.min(12, moved / safeDt);
+      actor.animSpeed = THREE.MathUtils.damp(actor.animSpeed, instSpeed, 11, dt);
+      actor.crouchBlend = THREE.MathUtils.damp(actor.crouchBlend, actor.crouching ? 1 : 0, 12, dt);
+
+      if (actor.animSpeed > 0.22) {
+        actor.walkPhase += Math.max(moved * 3.1, actor.animSpeed * dt * 1.85);
+      }
+
+      this.animateOperatorRig(actor.rig, {
+        speed: actor.animSpeed,
+        walkPhase: actor.walkPhase,
+        crouchBlend: actor.crouchBlend,
+        pitch: actor.pitch,
+        dropPhase: actor.dropPhase,
+        timeSec,
+      });
 
       let diff = actor.targetYaw - actor.rig.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -2027,11 +2103,181 @@ export class ArenaEngine {
       this.localDropRig.root.visible = showLocalDrop;
       if (showLocalDrop) {
         this.localDropRig.root.position.copy(this.pos);
-        this.localDropRig.root.rotation.y = this.yaw;
+        this.localDropRig.root.rotation.set(0, this.yaw, 0);
         this.localDropRig.parachute.visible = this.dropPhase === 'parachute';
-        this.localDropRig.root.rotation.x = this.dropPhase === 'freefall' ? -0.42 : 0.08;
+        this.animateOperatorRig(this.localDropRig, {
+          speed: Math.hypot(this.vel.x, this.vel.z),
+          walkPhase: 0,
+          crouchBlend: 0,
+          pitch: this.pitch,
+          dropPhase: this.dropPhase,
+          timeSec,
+        });
       }
     }
+  }
+
+  private animateOperatorRig(
+    rig: OperatorRig,
+    params: {
+      speed: number;
+      walkPhase: number;
+      crouchBlend: number;
+      pitch: number;
+      dropPhase: DropPhase;
+      timeSec: number;
+    }
+  ): void {
+    const { speed, walkPhase, crouchBlend, pitch, dropPhase, timeSec } = params;
+
+    if (dropPhase === 'freefall') {
+      rig.weaponMount.visible = false;
+      rig.pelvisPivot.position.set(0, 0.92, 0);
+      rig.pelvisPivot.rotation.set(-1.26, 0, Math.sin(timeSec * 2.8) * 0.08);
+      rig.torsoPivot.rotation.set(0.28, Math.sin(timeSec * 2.1) * 0.06, 0);
+      rig.head.rotation.set(0.46, 0, 0);
+
+      // Spread-eagle skydiving limbs with flexible aerodynamic knee & elbow bend
+      const flutter = Math.sin(timeSec * 8.5) * 0.08;
+      rig.leftShoulderPivot.rotation.set(0.28, 0.15, -1.18 + flutter);
+      rig.leftElbowPivot.rotation.set(0.72, 0, 0);
+      rig.rightShoulderPivot.rotation.set(0.28, -0.15, 1.18 - flutter);
+      rig.rightElbowPivot.rotation.set(0.72, 0, 0);
+
+      rig.leftHipPivot.rotation.set(-0.34 + flutter * 0.6, 0, -0.16);
+      rig.leftKneePivot.rotation.set(-0.76, 0, 0);
+      rig.leftAnklePivot.rotation.set(-0.35, 0, 0);
+
+      rig.rightHipPivot.rotation.set(-0.34 - flutter * 0.6, 0, 0.16);
+      rig.rightKneePivot.rotation.set(-0.76, 0, 0);
+      rig.rightAnklePivot.rotation.set(-0.35, 0, 0);
+      return;
+    }
+
+    if (dropPhase === 'parachute') {
+      rig.weaponMount.visible = false;
+      const swayX = Math.sin(timeSec * 1.9) * 0.05;
+      const swayZ = Math.cos(timeSec * 1.4) * 0.06;
+      rig.pelvisPivot.position.set(0, 0.88, 0);
+      rig.pelvisPivot.rotation.set(0.08 + swayX, 0, swayZ);
+      rig.torsoPivot.rotation.set(-0.08, 0, 0);
+      rig.head.rotation.set(-0.18 + pitch * 0.35, 0, 0);
+
+      // Arms raised gripping front parachute risers
+      rig.leftShoulderPivot.rotation.set(2.12, 0.18, -0.28);
+      rig.leftElbowPivot.rotation.set(0.68, 0, 0);
+      rig.rightShoulderPivot.rotation.set(2.12, -0.18, 0.28);
+      rig.rightElbowPivot.rotation.set(0.68, 0, 0);
+
+      // Suspended legs dangling flexibly
+      const legSway = Math.sin(timeSec * 2.2) * 0.09;
+      rig.leftHipPivot.rotation.set(0.22 + legSway, 0, -0.05);
+      rig.leftKneePivot.rotation.set(-0.48, 0, 0);
+      rig.leftAnklePivot.rotation.set(-0.22, 0, 0);
+
+      rig.rightHipPivot.rotation.set(0.14 - legSway, 0, 0.05);
+      rig.rightKneePivot.rotation.set(-0.36, 0, 0);
+      rig.rightAnklePivot.rotation.set(-0.18, 0, 0);
+      return;
+    }
+
+    // Landed tactical locomotion (idle, walk, sprint, crouch, aim)
+    rig.weaponMount.visible = true;
+    const speedNorm = THREE.MathUtils.clamp(speed / 7.8, 0, 1.15);
+    const sprintBlend = THREE.MathUtils.clamp((speed - 5.4) / 3.0, 0, 1);
+    const crouch = THREE.MathUtils.clamp(crouchBlend, 0, 1);
+    const breath = Math.sin(timeSec * 2.3) * 0.014;
+    const strideBob = Math.abs(Math.cos(walkPhase)) * 0.048 * speedNorm;
+
+    rig.pelvisPivot.position.set(
+      0,
+      0.88 - 0.31 * crouch - strideBob + breath * 0.25,
+      0
+    );
+    rig.pelvisPivot.rotation.set(
+      0,
+      Math.sin(walkPhase) * 0.09 * speedNorm,
+      Math.cos(walkPhase) * 0.03 * speedNorm
+    );
+
+    const torsoLean =
+      -0.06 - 0.19 * sprintBlend - 0.24 * crouch + THREE.MathUtils.clamp(pitch, -0.7, 0.7) * 0.38 + breath;
+    rig.torsoPivot.rotation.set(
+      torsoLean,
+      -Math.sin(walkPhase) * 0.14 * speedNorm - 0.12 * (1 - sprintBlend),
+      0
+    );
+    rig.head.rotation.set(
+      THREE.MathUtils.clamp(pitch, -0.7, 0.7) * 0.52 + 0.16 * crouch + 0.12 * sprintBlend,
+      Math.sin(walkPhase) * 0.04 * speedNorm,
+      0
+    );
+
+    // Weapon follows slight stride bounce and sprint cant
+    rig.weaponMount.position.set(
+      0.16 - 0.06 * sprintBlend,
+      0.23 - 0.02 * crouch + Math.sin(walkPhase * 2) * 0.012 * speedNorm,
+      -0.22
+    );
+    rig.weaponMount.rotation.set(
+      THREE.MathUtils.clamp(pitch, -0.7, 0.7) * 0.45 - 0.22 * sprintBlend,
+      0.28 * sprintBlend,
+      -0.24 * sprintBlend
+    );
+
+    // Articulated Hip -> Knee -> Ankle locomotion cycle
+    const applyLegPose = (
+      hip: THREE.Group,
+      knee: THREE.Group,
+      ankle: THREE.Group,
+      phase: number,
+      side: -1 | 1
+    ) => {
+      const swing = Math.sin(phase);
+      const strideHip = swing * (0.66 * speedNorm);
+      const hipX = strideHip + crouch * 0.86 + (speedNorm < 0.05 ? side * 0.04 : 0);
+
+      // Knee bends ONLY backward (negative rotation.x) during swing recovery & crouch
+      const swingKnee = Math.max(0, Math.sin(phase + 0.78)) * (0.94 * speedNorm);
+      const stanceFlex = 0.08 + Math.max(0, -Math.cos(phase)) * 0.12 * speedNorm;
+      const kneeX = -(swingKnee + stanceFlex + crouch * 1.46);
+
+      // Ankle keeps boot sole natural on ground & flexes on push-off
+      const ankleX = -hipX * 0.36 - kneeX * 0.56 - crouch * 0.16;
+
+      hip.rotation.set(hipX, 0, side * 0.035);
+      knee.rotation.set(kneeX, 0, 0);
+      ankle.rotation.set(ankleX, 0, 0);
+    };
+
+    applyLegPose(rig.leftHipPivot, rig.leftKneePivot, rig.leftAnklePivot, walkPhase, -1);
+    applyLegPose(rig.rightHipPivot, rig.rightKneePivot, rig.rightAnklePivot, walkPhase + Math.PI, 1);
+
+    // Articulated Shoulders & Elbows gripping rifle or pumping during sprint
+    const armSwing = Math.sin(walkPhase) * 0.34 * sprintBlend;
+    const aimTilt = THREE.MathUtils.clamp(pitch, -0.7, 0.7) * 0.36;
+
+    rig.rightShoulderPivot.rotation.set(
+      0.58 + aimTilt - armSwing * 0.65,
+      -0.08,
+      0.08
+    );
+    rig.rightElbowPivot.rotation.set(
+      1.18 - 0.15 * sprintBlend + Math.sin(walkPhase * 2) * 0.05 * speedNorm,
+      0,
+      0
+    );
+
+    rig.leftShoulderPivot.rotation.set(
+      0.76 + aimTilt + armSwing,
+      -0.34 + 0.18 * sprintBlend,
+      -0.16
+    );
+    rig.leftElbowPivot.rotation.set(
+      1.04 + 0.25 * sprintBlend - Math.sin(walkPhase * 2) * 0.05 * speedNorm,
+      0,
+      0
+    );
   }
 
   private renderModeCamera(dt: number): void {
@@ -2061,12 +2307,12 @@ export class ArenaEngine {
 
     // Eliminated Spectator Camera
     if (!this.alive) {
-      const camDist = 6.2;
+      const camDist = 4.9;
       const lookYaw = this.yaw;
       const camX = this.spectatorPos.x + Math.sin(lookYaw) * camDist;
       const camZ = this.spectatorPos.z + Math.cos(lookYaw) * camDist;
-      this.camera.position.set(camX, this.spectatorPos.y + 3.2, camZ);
-      this.camera.lookAt(this.spectatorPos.x, this.spectatorPos.y + 1.1, this.spectatorPos.z);
+      this.camera.position.set(camX, this.spectatorPos.y + 2.35, camZ);
+      this.camera.lookAt(this.spectatorPos.x, this.spectatorPos.y + 0.85, this.spectatorPos.z);
       return;
     }
 
@@ -2083,15 +2329,15 @@ export class ArenaEngine {
 
     // Freefall / Parachute Third-Person Camera
     if (this.dropPhase === 'freefall' || this.dropPhase === 'parachute') {
-      const dist = this.dropPhase === 'parachute' ? 6.2 : 5.0;
-      const heightOff = this.dropPhase === 'parachute' ? 3.2 : 2.2;
+      const dist = this.dropPhase === 'parachute' ? 3.9 : 3.1;
+      const heightOff = this.dropPhase === 'parachute' ? 2.15 : 1.25;
       const camX = this.pos.x + Math.sin(this.yaw) * dist;
       const camZ = this.pos.z + Math.cos(this.yaw) * dist;
       this.camera.position.set(camX, this.pos.y + heightOff, camZ);
       this.camera.lookAt(
-        this.pos.x - Math.sin(this.yaw) * 6,
-        this.pos.y + 1.0 + Math.sin(this.pitch) * 6,
-        this.pos.z - Math.cos(this.yaw) * 6
+        this.pos.x - Math.sin(this.yaw) * 3.5,
+        this.pos.y + 0.65 + Math.sin(this.pitch) * 3.5,
+        this.pos.z - Math.cos(this.yaw) * 3.5
       );
       return;
     }
@@ -2176,6 +2422,7 @@ export class ArenaEngine {
     window.removeEventListener('blur', this.onWindowBlur);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
     window.removeEventListener('mousemove', this.onMouseMove);
     this.renderer.domElement.removeEventListener('mousedown', this.onMouseDown);
     window.removeEventListener('mouseup', this.onMouseUp);

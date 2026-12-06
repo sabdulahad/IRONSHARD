@@ -13,9 +13,9 @@ export const MatchmakingModal: React.FC<MatchmakingModalProps> = ({
   onInstantDeploy,
 }) => {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(9, 13, 20, 0.72)' }}>
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 short:p-2 overflow-y-auto" style={{ backgroundColor: 'rgba(9, 13, 20, 0.72)' }}>
       <div
-        className="w-full max-w-md rounded-lg border border-sky-600/60 p-6 flex flex-col gap-4 shadow-2xl"
+        className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-sky-600/60 p-6 short:p-3.5 flex flex-col gap-4 short:gap-2.5 shadow-2xl"
         style={{ backgroundColor: 'rgba(13, 17, 24, 0.96)' }}
       >
         <div className="flex items-center justify-between">
@@ -92,14 +92,14 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onLeaveToTitle,
 }) => {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(9, 13, 20, 0.72)' }}>
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 short:p-2 overflow-y-auto" style={{ backgroundColor: 'rgba(9, 13, 20, 0.72)' }}>
       <div
-        className="w-full max-w-md rounded-lg border border-slate-700 p-6 flex flex-col gap-4 shadow-2xl"
+        className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-slate-700 p-6 short:p-3.5 flex flex-col gap-4 short:gap-2.5 shadow-2xl"
         style={{ backgroundColor: 'rgba(13, 17, 24, 0.96)' }}
       >
         <div>
           <div className="text-[11px] font-mono uppercase tracking-widest text-amber-400">Match Suspended</div>
-          <h2 className="text-2xl font-black text-slate-100 uppercase">Tactical Pause</h2>
+          <h2 className="text-2xl short:text-lg font-black text-slate-100 uppercase">Tactical Pause</h2>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -182,9 +182,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   const me = snapshot?.players.find((p) => p.id === localPlayerId);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(9, 13, 20, 0.78)' }}>
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 short:p-2 overflow-y-auto" style={{ backgroundColor: 'rgba(9, 13, 20, 0.78)' }}>
       <div
-        className="w-full max-w-lg rounded-lg border border-slate-700 p-6 flex flex-col gap-4 shadow-2xl"
+        className="w-full max-w-lg max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-slate-700 p-6 short:p-3.5 flex flex-col gap-4 short:gap-2.5 shadow-2xl"
         style={{ backgroundColor: 'rgba(13, 17, 24, 0.97)' }}
       >
         <div className="flex items-center justify-between">
@@ -192,7 +192,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             <div className={`text-xs font-mono uppercase tracking-widest ${victory ? 'text-sky-400' : 'text-rose-400'}`}>
               {winner === 'draw' ? 'Stalemate' : victory ? 'Last Squad Standing' : 'Squad Eliminated'}
             </div>
-            <h2 className="text-3xl font-black text-slate-100 uppercase">
+            <h2 className="text-3xl short:text-xl font-black text-slate-100 uppercase">
               {winner === 'draw' ? 'Match Draw' : victory ? 'Booyah · Victory' : 'Eliminated'}
             </h2>
           </div>

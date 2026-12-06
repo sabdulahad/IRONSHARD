@@ -200,13 +200,23 @@ export function buildWeaponGroup(rawLoadout: WeaponLoadout): THREE.Group {
 
 export interface OperatorRig {
   root: THREE.Group;
+  pelvisPivot: THREE.Group;
+  torsoPivot: THREE.Group;
   head: THREE.Group;
+  leftHipPivot: THREE.Group;
+  leftKneePivot: THREE.Group;
+  leftAnklePivot: THREE.Group;
+  rightHipPivot: THREE.Group;
+  rightKneePivot: THREE.Group;
+  rightAnklePivot: THREE.Group;
+  leftShoulderPivot: THREE.Group;
+  leftElbowPivot: THREE.Group;
+  rightShoulderPivot: THREE.Group;
+  rightElbowPivot: THREE.Group;
   visorMat: THREE.MeshStandardMaterial;
   armorMat: THREE.MeshStandardMaterial;
   weaponMount: THREE.Group;
   telegraphBeam: THREE.Mesh;
-  leftLeg: THREE.Mesh;
-  rightLeg: THREE.Mesh;
   parachute: THREE.Group;
 }
 
@@ -230,36 +240,36 @@ export function buildParachuteGroup(team: TeamId): THREE.Group {
 
   // Domed tactical parachute canopy
   const canopy = new THREE.Mesh(
-    new THREE.SphereGeometry(1.55, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    new THREE.SphereGeometry(1.55, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48),
     canopyMat
   );
-  canopy.position.y = 2.65;
+  canopy.position.y = 2.75;
   canopy.scale.set(1.18, 0.68, 0.92);
   canopy.castShadow = true;
   group.add(canopy);
 
   const centerStripe = new THREE.Mesh(
-    new THREE.SphereGeometry(1.57, 10, 6, -0.35, 0.7, 0, Math.PI * 0.48),
+    new THREE.SphereGeometry(1.57, 12, 8, -0.35, 0.7, 0, Math.PI * 0.48),
     trimMat
   );
-  centerStripe.position.y = 2.65;
+  centerStripe.position.y = 2.75;
   centerStripe.scale.set(1.18, 0.68, 0.92);
   group.add(centerStripe);
 
-  // 4 suspension riser lines anchored cleanly from canopy rim to operator shoulders
+  // 4 suspension riser lines anchored cleanly from canopy rim to operator shoulder harness
   const upAxis = new THREE.Vector3(0, 1, 0);
   const corners: Array<[[number, number, number], [number, number, number]]> = [
-    [[-1.1, 2.38, -0.62], [-0.18, 1.32, -0.08]],
-    [[1.1, 2.38, -0.62], [0.18, 1.32, -0.08]],
-    [[-1.1, 2.38, 0.62], [-0.18, 1.32, 0.08]],
-    [[1.1, 2.38, 0.62], [0.18, 1.32, 0.08]],
+    [[-1.12, 2.48, -0.62], [-0.19, 1.34, -0.06]],
+    [[1.12, 2.48, -0.62], [0.19, 1.34, -0.06]],
+    [[-1.12, 2.48, 0.62], [-0.19, 1.34, 0.06]],
+    [[1.12, 2.48, 0.62], [0.19, 1.34, 0.06]],
   ];
   for (const [startArr, endArr] of corners) {
     const start = new THREE.Vector3(...startArr);
     const end = new THREE.Vector3(...endArr);
     const dir = new THREE.Vector3().subVectors(end, start);
     const len = dir.length();
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 5), cordMat);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, len, 6), cordMat);
     cord.position.copy(start).lerp(end, 0.5);
     cord.quaternion.setFromUnitVectors(upAxis, dir.normalize());
     group.add(cord);
@@ -281,35 +291,40 @@ export function buildOperatorGroup(
   const visorHex = team === 'cobalt' ? 0x38bdf8 : 0xfb7185;
 
   const armorMat = new THREE.MeshStandardMaterial({
-    color: team === 'cobalt' ? 0x324254 : 0x4b3332,
-    roughness: 0.72,
-    metalness: 0.18,
+    color: team === 'cobalt' ? 0x334456 : 0x4f3534,
+    roughness: 0.64,
+    metalness: 0.22,
   });
   const trimMat = new THREE.MeshStandardMaterial({
     color: teamHex,
-    roughness: 0.5,
-    metalness: 0.35,
+    roughness: 0.48,
+    metalness: 0.34,
   });
   const underSuitMat = new THREE.MeshStandardMaterial({
-    color: 0x26292e,
-    roughness: 0.85,
-    metalness: 0.05,
+    color: 0x242830,
+    roughness: 0.82,
+    metalness: 0.08,
+  });
+  const gearMat = new THREE.MeshStandardMaterial({
+    color: 0x191c22,
+    roughness: 0.78,
+    metalness: 0.16,
   });
   const visorMat = new THREE.MeshStandardMaterial({
     color: visorHex,
     emissive: visorHex,
     emissiveIntensity: 1.05,
-    roughness: 0.2,
-    metalness: 0.35,
+    roughness: 0.18,
+    metalness: 0.38,
   });
 
   // 1. Contact shadow disc grounded at y = 0.018
   const shadowPlane = new THREE.Mesh(
-    new THREE.CircleGeometry(0.6, 14),
+    new THREE.CircleGeometry(0.56, 16),
     new THREE.MeshBasicMaterial({
       map: contactShadowTex,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       depthWrite: false,
     })
   );
@@ -317,79 +332,260 @@ export function buildOperatorGroup(
   shadowPlane.position.y = 0.018;
   root.add(shadowPlane);
 
-  // 2 & 3. Articulated Legs
-  const legGeo = new THREE.BoxGeometry(0.21, 0.76, 0.23);
-  const leftLeg = new THREE.Mesh(legGeo, underSuitMat);
-  leftLeg.position.set(-0.15, 0.38, 0);
-  leftLeg.castShadow = true;
-  root.add(leftLeg);
+  // 2. Pelvis & Articulated Lower Body (feet rest cleanly at y = 0)
+  const pelvisPivot = new THREE.Group();
+  pelvisPivot.position.set(0, 0.88, 0);
+  root.add(pelvisPivot);
 
-  const rightLeg = new THREE.Mesh(legGeo, underSuitMat);
-  rightLeg.position.set(0.15, 0.38, 0);
-  rightLeg.castShadow = true;
-  root.add(rightLeg);
+  const pelvisMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.132, 0.15, 16),
+    underSuitMat
+  );
+  pelvisMesh.scale.set(1.06, 1, 0.78);
+  pelvisMesh.position.y = 0.01;
+  pelvisMesh.castShadow = true;
+  pelvisPivot.add(pelvisMesh);
 
-  // 4. Tactical Vest & Chest Rig
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.3), armorMat);
-  torso.position.y = 1.08;
-  torso.castShadow = true;
-  root.add(torso);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.055, 16), gearMat);
+  belt.scale.set(1.06, 1, 0.8);
+  belt.position.y = 0.065;
+  pelvisPivot.add(belt);
 
-  // 5. Team Accent Pauldrons
-  const pauldronGeo = new THREE.BoxGeometry(0.2, 0.22, 0.32);
-  const leftPauldron = new THREE.Mesh(pauldronGeo, trimMat);
-  leftPauldron.position.set(-0.35, 1.3, 0);
-  root.add(leftPauldron);
+  const buildLeg = (side: -1 | 1) => {
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(side * 0.105, -0.02, 0);
+    pelvisPivot.add(hipPivot);
 
-  const rightPauldron = new THREE.Mesh(pauldronGeo, trimMat);
-  rightPauldron.position.set(0.35, 1.3, 0);
-  root.add(rightPauldron);
+    const hipJoint = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), underSuitMat);
+    hipPivot.add(hipJoint);
 
-  // 6. Field Backpack
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.16), underSuitMat);
-  pack.position.set(0, 1.12, 0.21);
-  root.add(pack);
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.42, 6), trimMat);
-  antenna.position.set(0.13, 1.52, 0.22);
-  root.add(antenna);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.28, 6, 12), underSuitMat);
+    thigh.scale.set(0.96, 1, 1.04);
+    thigh.position.y = -0.205;
+    thigh.castShadow = true;
+    hipPivot.add(thigh);
 
-  // 7. Helmet + Tactical Visor
+    const thighStrap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.069, 0.066, 0.055, 12),
+      gearMat
+    );
+    thighStrap.position.y = -0.2;
+    hipPivot.add(thighStrap);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.41, 0);
+    hipPivot.add(kneePivot);
+
+    const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), underSuitMat);
+    kneePivot.add(kneeJoint);
+
+    const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.054, 12, 8), gearMat);
+    kneePad.scale.set(0.95, 1.1, 0.65);
+    kneePad.position.set(0, 0.005, -0.036);
+    kneePivot.add(kneePad);
+
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.25, 6, 12), underSuitMat);
+    calf.position.y = -0.185;
+    calf.castShadow = true;
+    kneePivot.add(calf);
+
+    const anklePivot = new THREE.Group();
+    anklePivot.position.set(0, -0.37, 0);
+    kneePivot.add(anklePivot);
+
+    const ankleJoint = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), gearMat);
+    anklePivot.add(ankleJoint);
+
+    const bootBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.11, 6, 10), gearMat);
+    bootBody.rotation.x = Math.PI * 0.5;
+    bootBody.scale.set(0.96, 1, 0.84);
+    bootBody.position.set(0, -0.04, -0.045);
+    bootBody.castShadow = true;
+    anklePivot.add(bootBody);
+
+    return { hipPivot, kneePivot, anklePivot };
+  };
+
+  const leftLegJoints = buildLeg(-1);
+  const rightLegJoints = buildLeg(1);
+
+  // 3. Sculpted Torso, Chest Armor, Pack & Neck/Head
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.08, 0);
+  pelvisPivot.add(torsoPivot);
+
+  const ribcage = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.182, 0.136, 0.42, 16),
+    underSuitMat
+  );
+  ribcage.scale.set(1.06, 1, 0.72);
+  ribcage.position.y = 0.21;
+  ribcage.castShadow = true;
+  torsoPivot.add(ribcage);
+
+  // Contoured ballistic chest carrier & shoulder trapezius bridge
+  const chestPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.192, 0.158, 0.28, 16),
+    armorMat
+  );
+  chestPlate.scale.set(1.02, 1, 0.78);
+  chestPlate.position.set(0, 0.25, -0.008);
+  chestPlate.castShadow = true;
+  torsoPivot.add(chestPlate);
+
+  const chestBadge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.194, 0.184, 0.075, 16, 1, true, Math.PI * 0.72, Math.PI * 0.56),
+    trimMat
+  );
+  chestBadge.scale.set(1.02, 1, 0.78);
+  chestBadge.position.set(0, 0.31, -0.009);
+  torsoPivot.add(chestBadge);
+
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.13, 0.075, 14), armorMat);
+  collar.scale.set(1.15, 1, 0.9);
+  collar.position.set(0, 0.425, 0);
+  torsoPivot.add(collar);
+
+  // Smooth rounded field backpack + comm whip antenna
+  const pack = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.17, 6, 12), gearMat);
+  pack.scale.set(1.18, 1, 0.62);
+  pack.position.set(0, 0.24, 0.155);
+  pack.castShadow = true;
+  torsoPivot.add(pack);
+
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.34, 6), trimMat);
+  antenna.position.set(0.095, 0.49, 0.165);
+  torsoPivot.add(antenna);
+
+  // Neck + Smooth Helmeted Head + Wrap-around Tactical Visor
   const head = new THREE.Group();
-  head.position.set(0, 1.58, 0);
-  const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.32), armorMat);
-  helmet.castShadow = true;
-  head.add(helmet);
+  head.position.set(0, 0.46, -0.008);
+  torsoPivot.add(head);
 
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.05), visorMat);
-  visor.position.set(0, 0.02, -0.15);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.11, 12), underSuitMat);
+  neck.position.y = 0.035;
+  head.add(neck);
+
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), gearMat);
+  cranium.scale.set(0.92, 1.06, 1.0);
+  cranium.position.set(0, 0.155, -0.005);
+  cranium.castShadow = true;
+  head.add(cranium);
+
+  const helmetShell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.125, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    armorMat
+  );
+  helmetShell.scale.set(0.96, 1.02, 1.04);
+  helmetShell.position.set(0, 0.168, 0.002);
+  helmetShell.castShadow = true;
+  head.add(helmetShell);
+
+  // Curved visor wrapping cleanly across -Z face
+  const visor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.118, 0.116, 0.052, 16, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+    visorMat
+  );
+  visor.scale.set(0.96, 1, 1.03);
+  visor.position.set(0, 0.162, -0.005);
   head.add(visor);
-  root.add(head);
 
-  // 8. Weapon Mount + Weapon Model
+  for (const side of [-1, 1] as const) {
+    const earCup = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), trimMat);
+    earCup.scale.set(0.55, 1.1, 1.0);
+    earCup.position.set(side * 0.112, 0.152, 0.005);
+    head.add(earCup);
+  }
+
+  // 4. Articulated Shoulders, Elbows, Forearms & Gloved Hands
+  const buildArm = (side: -1 | 1) => {
+    const shoulderPivot = new THREE.Group();
+    shoulderPivot.position.set(side * 0.215, 0.385, 0);
+    torsoPivot.add(shoulderPivot);
+
+    const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), underSuitMat);
+    shoulderPivot.add(shoulderJoint);
+
+    const shoulderPad = new THREE.Mesh(
+      new THREE.SphereGeometry(0.072, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      trimMat
+    );
+    shoulderPad.rotation.z = -side * 0.45;
+    shoulderPad.position.set(side * 0.012, 0.012, 0);
+    shoulderPivot.add(shoulderPad);
+
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.18, 6, 10), underSuitMat);
+    upperArm.position.y = -0.14;
+    upperArm.castShadow = true;
+    shoulderPivot.add(upperArm);
+
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.set(0, -0.28, 0);
+    shoulderPivot.add(elbowPivot);
+
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), gearMat);
+    elbowPivot.add(elbowJoint);
+
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.039, 0.165, 6, 10), armorMat);
+    forearm.position.y = -0.125;
+    forearm.castShadow = true;
+    elbowPivot.add(forearm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), gearMat);
+    hand.scale.set(0.85, 1.15, 0.95);
+    hand.position.y = -0.245;
+    elbowPivot.add(hand);
+
+    return { shoulderPivot, elbowPivot };
+  };
+
+  const leftArmJoints = buildArm(-1);
+  const rightArmJoints = buildArm(1);
+
+  // 5. Weapon Mount + Telegraph Sight Beam (attached to torso so stance/aim aligns seamlessly)
   const weaponMount = new THREE.Group();
-  weaponMount.position.set(0.27, 1.2, -0.24);
+  weaponMount.position.set(0.16, 0.23, -0.22);
   const weapon = buildWeaponGroup(loadout);
-  weapon.scale.setScalar(1.18);
+  weapon.scale.setScalar(1.12);
   weaponMount.add(weapon);
-  root.add(weaponMount);
+  torsoPivot.add(weaponMount);
 
-  // 9. Telegraph Sight Beam
-  const beamGeo = new THREE.CylinderGeometry(0.015, 0.015, 48, 6);
+  const beamGeo = new THREE.CylinderGeometry(0.014, 0.014, 48, 6);
   beamGeo.rotateX(Math.PI * 0.5);
   beamGeo.translate(0, 0, -24);
   const telegraphBeam = new THREE.Mesh(
     beamGeo,
     new THREE.MeshBasicMaterial({ color: 0xff2a4b, transparent: true, opacity: 0.7 })
   );
-  telegraphBeam.position.set(0.27, 1.26, -0.45);
+  telegraphBeam.position.set(0, 0.04, -0.25);
   telegraphBeam.visible = false;
-  root.add(telegraphBeam);
+  weaponMount.add(telegraphBeam);
 
-  // 10. Deployable Parachute above operator
+  // 6. Deployable Parachute above operator
   const parachute = buildParachuteGroup(team);
   root.add(parachute);
 
-  return { root, head, visorMat, armorMat, weaponMount, telegraphBeam, leftLeg, rightLeg, parachute };
+  return {
+    root,
+    pelvisPivot,
+    torsoPivot,
+    head,
+    leftHipPivot: leftLegJoints.hipPivot,
+    leftKneePivot: leftLegJoints.kneePivot,
+    leftAnklePivot: leftLegJoints.anklePivot,
+    rightHipPivot: rightLegJoints.hipPivot,
+    rightKneePivot: rightLegJoints.kneePivot,
+    rightAnklePivot: rightLegJoints.anklePivot,
+    leftShoulderPivot: leftArmJoints.shoulderPivot,
+    leftElbowPivot: leftArmJoints.elbowPivot,
+    rightShoulderPivot: rightArmJoints.shoulderPivot,
+    rightElbowPivot: rightArmJoints.elbowPivot,
+    visorMat,
+    armorMat,
+    weaponMount,
+    telegraphBeam,
+    parachute,
+  };
 }
 
 export interface VehicleRig {

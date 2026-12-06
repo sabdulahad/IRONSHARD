@@ -40,6 +40,7 @@ const INITIAL_TELEMETRY: HudTelemetry = {
   reloadProgress: 0,
   grenades: 2,
   ads: false,
+  crouching: false,
   alive: true,
   dropPhase: 'plane',
   altitude: PLANE_ALTITUDE,
@@ -60,7 +61,12 @@ const INITIAL_TELEMETRY: HudTelemetry = {
 };
 
 function detectInitialPlatform(): { platform: PlatformKind; inputMode: InputMode } {
-  if (typeof window !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 900) {
+  if (typeof window === 'undefined') {
+    return { platform: 'pc', inputMode: 'keyboard-mouse' };
+  }
+  const hasTouch =
+    navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches === true;
+  if (hasTouch && (window.innerWidth < 1100 || window.innerHeight < 620)) {
     return { platform: 'mobile', inputMode: 'touch' };
   }
   return { platform: 'pc', inputMode: 'keyboard-mouse' };
@@ -112,6 +118,28 @@ export default function App() {
   appStateRef.current = appState;
   const armoryOpenRef = useRef<boolean>(armoryOpen);
   armoryOpenRef.current = armoryOpen;
+  const manualInputOverrideRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const syncResponsiveTouch = (fromTouch = false) => {
+      if (manualInputOverrideRef.current) return;
+      const detected = detectInitialPlatform();
+      if (detected.inputMode === 'touch' || (fromTouch && (window.innerWidth < 1100 || window.innerHeight < 620))) {
+        setPlatform('mobile');
+        setInputMode('touch');
+      }
+    };
+    const onResize = () => syncResponsiveTouch(false);
+    const onFirstTouch = () => syncResponsiveTouch(true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.addEventListener('touchstart', onFirstTouch, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('touchstart', onFirstTouch);
+    };
+  }, []);
 
   const sendWs = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
@@ -421,6 +449,7 @@ export default function App() {
   }, [handleQuickDeploy, queueStatus]);
 
   const handleInputModeChange = (nextInput: InputMode) => {
+    manualInputOverrideRef.current = true;
     setInputMode(nextInput);
     setPlatform(nextInput === 'touch' ? 'mobile' : nextInput === 'gamepad' ? 'console' : 'pc');
   };
@@ -482,8 +511,8 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0b0e13]">
-      <div ref={mountRef} className="fixed inset-0 w-screen h-screen" />
+    <div className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b0e13]">
+      <div ref={mountRef} className="fixed inset-0 w-screen h-[100dvh]" />
 
       {appState === 'title' && !armoryOpen && (
         <TitleOverlay
@@ -539,9 +568,12 @@ export default function App() {
             setMatchSnapshot(null);
             setAppState('title');
           }}
-          onTouchControl={(mx, my, lx, ly, firing) =>
-            engineRef.current?.setTouchControls(mx, my, lx, ly, firing)
-          }
+          onTouchMove={(mx, my) => engineRef.current?.setTouchMove(mx, my)}
+          onTouchLook={(dx, dy) => engineRef.current?.setTouchLook(dx, dy)}
+          onTouchFire={(firing) => engineRef.current?.setTouchFiring(firing)}
+          onTouchBrake={(braking) => engineRef.current?.setTouchBraking(braking)}
+          onTouchAds={() => engineRef.current?.triggerTouchAds()}
+          onTouchCrouch={() => engineRef.current?.triggerTouchCrouch()}
           onTouchJump={() => engineRef.current?.triggerTouchJump()}
           onTouchReload={() => engineRef.current?.triggerTouchReload()}
           onTouchGrenade={() => engineRef.current?.triggerTouchGrenade()}
@@ -576,6 +608,7 @@ export default function App() {
           antiCheatReport={antiCheatReport}
           onResume={() => {
             setAppState('playing');
+            engineRef.current?.setMode('playing');
             engineRef.current?.requestPointerLock();
           }}
           onOpenArmory={() => {

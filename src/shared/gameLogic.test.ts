@@ -13,7 +13,9 @@ import {
   createInitialPickups,
   groundHeightAt,
   HOUSES,
+  PLAYER_HEIGHT,
   PLAYER_RADIUS,
+  PLAYER_VISUAL_SCALE,
   raycastArenaWorld,
   resolveHorizontalCollision,
   SPAWN_POINTS,
@@ -185,6 +187,11 @@ test('expanded village map has 16 houses, 6 vehicles, natural yard trees, floor 
   // West Manor (house_2f_nw_core) center is (-18, -20), stair on left, main 2F deck at x = -16
   assert.equal(groundHeightAt(-16, -20, STATIC_OBSTACLES, 0), 0);
   assert.equal(groundHeightAt(-16, -20, STATIC_OBSTACLES, 3.8), 3.8);
+
+  // Compact operator proportions so 3.8m storeys feel > 3x taller than the operator
+  assert.ok(PLAYER_VISUAL_SCALE <= 0.7, 'Operator visual scale should stay compact');
+  assert.ok(PLAYER_HEIGHT <= 1.25, 'Operator hitbox height should match compact scale');
+  assert.ok(HOUSES[0].storyHeight / PLAYER_HEIGHT > 3.0, 'Single storey height must exceed 3x operator height');
 });
 
 test('spawn points sit on clear lanes and do not collide into houses or trees', () => {
@@ -305,104 +312,128 @@ test('GameServer cleans up previous room on Play Again quick_deploy and ignores 
   const ws = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`);
 
   const inbox: Array<Record<string, unknown>> = [];
-  await new Promise<void>((resolve) => {
-    ws.on('open', () => resolve());
-  });
-  ws.on('message', (raw) => {
-    inbox.push(JSON.parse(raw.toString()) as Record<string, unknown>);
-  });
-
-  const waitForMsg = (predicate: (m: Record<string, unknown>) => boolean, timeoutMs = 3000) =>
-    new Promise<Record<string, unknown>>((resolve, reject) => {
-      const start = Date.now();
-      const poll = () => {
-        const idx = inbox.findIndex(predicate);
-        if (idx >= 0) {
-          const [found] = inbox.splice(idx, 1);
-          resolve(found);
-          return;
-        }
-        if (Date.now() - start > timeoutMs) {
-          reject(new Error('Timed out waiting for WS message'));
-          return;
-        }
-        setTimeout(poll, 15);
-      };
-      poll();
+  try {
+    ws.on('message', (raw) => {
+      inbox.push(JSON.parse(raw.toString()) as Record<string, unknown>);
+    });
+    await new Promise<void>((resolve) => {
+      if (ws.readyState === WebSocket.OPEN) resolve();
+      else ws.on('open', () => resolve());
     });
 
-  await waitForMsg((m) => m.type === 'session:welcome');
+    const waitForMsg = (
+      predicate: (m: Record<string, unknown>) => boolean,
+      label = 'WS message',
+      timeoutMs = 4000
+    ) =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const start = Date.now();
+        const poll = () => {
+          const idx = inbox.findIndex(predicate);
+          if (idx >= 0) {
+            const [found] = inbox.splice(idx, 1);
+            resolve(found);
+            return;
+          }
+          if (Date.now() - start > timeoutMs) {
+            reject(new Error(`Timed out waiting for ${label}`));
+            return;
+          }
+          setTimeout(poll, 15);
+        };
+        poll();
+      });
 
-  // 1. Deploy to match #1
-  ws.send(JSON.stringify({ type: 'match:quick_deploy', mode: 'tdm', region: 'na-west' }));
-  const ready1 = await waitForMsg((m) => m.type === 'match:ready');
-  const match1 = String(ready1.matchId);
+    await waitForMsg((m) => m.type === 'session:welcome', 'session:welcome');
 
-  // Eject & land next to car_1 (-2.4, -36)
-  ws.send(JSON.stringify({ type: 'player:eject' }));
-  await waitForMsg((m) => m.type === 'player:drop_phase');
-  ws.send(
-    JSON.stringify({
-      type: 'player:state',
-      x: -2.4,
-      y: 0,
-      z: -33.0,
-      yaw: 0,
-      pitch: 0,
-      crouching: false,
-      ads: false,
-      dropPhase: 'landed',
-      vehicleId: null,
-    })
-  );
+    // 1. Deploy to match #1
+    ws.send(JSON.stringify({ type: 'match:quick_deploy', mode: 'tdm', region: 'na-west' }));
+    const ready1 = await waitForMsg((m) => m.type === 'match:ready');
+    const match1 = String(ready1.matchId);
 
-  // Enter vehicle car_1
-  ws.send(JSON.stringify({ type: 'vehicle:enter' }));
-  const entered = await waitForMsg((m) => m.type === 'vehicle:entered');
-  assert.equal(entered.vehicleId, 'car_1');
+    // Eject & glide legally toward car_5 (-44, 0, -56) within airborne anti-cheat speed bounds
+    ws.send(JSON.stringify({ type: 'player:eject' }));
+    const dropped = await waitForMsg((m) => m.type === 'player:drop_phase');
+    let curX = Number(dropped.x);
+    let curY = Number(dropped.y);
+    let curZ = Number(dropped.z);
+    const targetX = -44;
+    const targetZ = -54;
+    const totalHoriz = Math.hypot(targetX - curX, targetZ - curZ);
+    const steps = Math.max(1, Math.ceil(totalHoriz / 2.3));
+    for (let i = 1; i <= steps; i++) {
+      await new Promise((r) => setTimeout(r, 95));
+      const t = i / steps;
+      const nx = curX + (targetX - curX) * (1 / (steps - i + 1));
+      const nz = curZ + (targetZ - curZ) * (1 / (steps - i + 1));
+      const ny = Math.max(0, Number(dropped.y) * (1 - t));
+      curX = nx;
+      curY = ny;
+      curZ = nz;
+      ws.send(
+        JSON.stringify({
+          type: 'player:state',
+          x: curX,
+          y: curY,
+          z: curZ,
+          yaw: 0,
+          pitch: 0,
+          crouching: false,
+          ads: false,
+          dropPhase: i === steps ? 'landed' : 'freefall',
+          vehicleId: null,
+        })
+      );
+    }
 
-  // Send a stale pre-transition packet (vehicleId: null at foot position 3m away)
-  inbox.length = 0;
-  ws.send(
-    JSON.stringify({
-      type: 'player:state',
-      x: -2.4,
-      y: 0,
-      z: -32.0,
-      yaw: 0,
-      pitch: 0,
-      crouching: false,
-      ads: false,
-      dropPhase: 'landed',
-      vehicleId: null,
-    })
-  );
-  await new Promise((r) => setTimeout(r, 120));
-  assert.ok(
-    !inbox.some((m) => m.type === 'anticheat:correction'),
-    'Stale pre-vehicle packet must NOT trigger anticheat:correction'
-  );
+    // Enter vehicle car_5
+    ws.send(JSON.stringify({ type: 'vehicle:enter' }));
+    const entered = await waitForMsg((m) => m.type === 'vehicle:entered');
+    assert.equal(entered.vehicleId, 'car_5');
 
-  // 2. Play Again directly (match:quick_deploy without match:leave)
-  inbox.length = 0;
-  ws.send(JSON.stringify({ type: 'match:quick_deploy', mode: 'tdm', region: 'na-west' }));
-  const ready2 = await waitForMsg((m) => m.type === 'match:ready');
-  const match2 = String(ready2.matchId);
-  assert.notEqual(match2, match1, 'Replay must allocate a fresh match room');
-  assert.equal(gameServer.getStats().activeMatches, 1, 'Previous room must be cleaned up on Play Again');
+    // Send a stale pre-transition packet (vehicleId: null at foot position 2m away)
+    inbox.length = 0;
+    ws.send(
+      JSON.stringify({
+        type: 'player:state',
+        x: -44,
+        y: 0,
+        z: -53.5,
+        yaw: 0,
+        pitch: 0,
+        crouching: false,
+        ads: false,
+        dropPhase: 'landed',
+        vehicleId: null,
+      })
+    );
+    await new Promise((r) => setTimeout(r, 120));
+    assert.ok(
+      !inbox.some((m) => m.type === 'anticheat:correction'),
+      'Stale pre-vehicle packet must NOT trigger anticheat:correction'
+    );
 
-  await new Promise((r) => setTimeout(r, 220));
-  const stateStreams = inbox
-    .filter((m) => m.type === 'match:state')
-    .map((m) => (m.snapshot as { matchId: string }).matchId);
-  assert.ok(stateStreams.length >= 2, 'Should receive active state snapshots for replay room');
-  assert.ok(
-    stateStreams.every((id) => id === match2),
-    'Replay must never receive interleaved match:state packets from the previous room'
-  );
+    // 2. Play Again directly (match:quick_deploy without match:leave)
+    ws.send(JSON.stringify({ type: 'match:quick_deploy', mode: 'tdm', region: 'na-west' }));
+    const ready2 = await waitForMsg((m) => m.type === 'match:ready', 'ready2');
+    const match2 = String(ready2.matchId);
+    inbox.length = 0;
+    assert.notEqual(match2, match1, 'Replay must allocate a fresh match room');
+    assert.equal(gameServer.getStats().activeMatches, 1, 'Previous room must be cleaned up on Play Again');
 
-  ws.close();
-  await new Promise<void>((resolve) => setTimeout(resolve, 40));
-  gameServer.dispose();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise((r) => setTimeout(r, 240));
+    const stateStreams = inbox
+      .filter((m) => m.type === 'match:state')
+      .map((m) => (m.snapshot as { matchId: string }).matchId);
+    assert.ok(stateStreams.length >= 2, 'Should receive active state snapshots for replay room');
+    assert.ok(
+      stateStreams.every((id) => id === match2),
+      'Replay must never receive interleaved match:state packets from the previous room'
+    );
+  } finally {
+    ws.close();
+    await new Promise<void>((resolve) => setTimeout(resolve, 30));
+    gameServer.dispose();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });

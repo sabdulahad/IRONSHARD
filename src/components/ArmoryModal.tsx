@@ -69,11 +69,11 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
   const underOpt = UNDERBARREL_OPTIONS.find((o) => o.id === loadout.underbarrel);
 
   return (
-    <div className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-5">
+    <div className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-5 short:p-2.5 gap-2 overflow-y-auto">
       {/* Top Bar */}
-      <div className="pointer-events-auto flex items-center justify-between">
+      <div className="pointer-events-auto flex items-center justify-between gap-2 shrink-0">
         <div
-          className="px-4 py-2.5 rounded border border-slate-700"
+          className="px-4 py-2.5 short:px-3 short:py-1.5 rounded border border-slate-700"
           style={{ backgroundColor: 'rgba(13, 17, 24, 0.92)' }}
         >
           <div className="flex items-center gap-3">
@@ -93,14 +93,14 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               {saveState === 'saving' ? 'Syncing Loadout...' : saveState === 'saved' ? 'Saved to Server' : 'Backend Ready'}
             </span>
           </div>
-          <div className="text-lg font-black tracking-wide text-slate-100">{stats.name}</div>
-          <div className="text-xs text-slate-400">{stats.role} · Drag 3D View to Inspect</div>
+          <div className="text-lg short:text-sm font-black tracking-wide text-slate-100">{stats.name}</div>
+          <div className="text-xs short:hidden text-slate-400">{stats.role} · Drag 3D View to Inspect</div>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="px-5 py-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg"
+          className="px-5 py-2.5 short:px-3.5 short:py-2 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shrink-0"
         >
           Equip &amp; Return
         </button>
@@ -108,11 +108,11 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
 
       {/* Bottom Compact Customization Dock leaving center 3D weapon model completely visible */}
       <div
-        className="pointer-events-auto w-full max-w-[1160px] mx-auto rounded-lg border border-slate-700/90 p-4 grid grid-cols-1 md:grid-cols-12 gap-4"
+        className="pointer-events-auto w-full max-w-[1160px] mx-auto rounded-lg border border-slate-700/90 p-4 short:p-2.5 grid grid-cols-1 md:grid-cols-12 short:grid-cols-12 gap-4 short:gap-2.5 max-h-[60dvh] overflow-y-auto"
         style={{ backgroundColor: 'rgba(13, 17, 24, 0.94)' }}
       >
         {/* Chassis & Finish Swatches */}
-        <div className="md:col-span-4 flex flex-col gap-2">
+        <div className="md:col-span-4 short:col-span-4 flex flex-col gap-2 short:gap-1">
           <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Weapon Chassis</div>
           <div className="flex flex-col gap-1.5">
             {chassisList.map((c) => (
@@ -151,8 +151,8 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
         </div>
 
         {/* Modular Attachments Grid */}
-        <div className="md:col-span-5 grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1">
+        <div className="md:col-span-5 short:col-span-5 grid grid-cols-2 gap-3 short:gap-1.5">
+          <div className="flex flex-col gap-1 short:gap-0.5">
             <label htmlFor="att-barrel" className="text-[10px] font-mono uppercase text-slate-400">
               Barrel
             </label>
@@ -160,7 +160,7 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               id="att-barrel"
               value={loadout.barrel}
               onChange={(e) => onChange({ ...loadout, barrel: e.target.value as WeaponLoadout['barrel'] })}
-              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs text-slate-100"
+              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:px-2 short:py-1 text-xs text-slate-100"
             >
               {BARREL_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -169,10 +169,10 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               ))}
             </select>
             <span className="text-[10px] font-mono text-sky-400">{barrelOpt?.statTag}</span>
-            <span className="text-[10px] text-slate-400">{barrelOpt?.summary}</span>
+            <span className="text-[10px] text-slate-400 short:hidden">{barrelOpt?.summary}</span>
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 short:gap-0.5">
             <label htmlFor="att-optic" className="text-[10px] font-mono uppercase text-slate-400">
               Optic
             </label>
@@ -180,7 +180,7 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               id="att-optic"
               value={loadout.optic}
               onChange={(e) => onChange({ ...loadout, optic: e.target.value as WeaponLoadout['optic'] })}
-              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs text-slate-100"
+              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:px-2 short:py-1 text-xs text-slate-100"
             >
               {OPTIC_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -189,10 +189,10 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               ))}
             </select>
             <span className="text-[10px] font-mono text-sky-400">{opticOpt?.statTag}</span>
-            <span className="text-[10px] text-slate-400">{opticOpt?.summary}</span>
+            <span className="text-[10px] text-slate-400 short:hidden">{opticOpt?.summary}</span>
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 short:gap-0.5">
             <label htmlFor="att-mag" className="text-[10px] font-mono uppercase text-slate-400">
               Magazine
             </label>
@@ -200,7 +200,7 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               id="att-mag"
               value={loadout.magazine}
               onChange={(e) => onChange({ ...loadout, magazine: e.target.value as WeaponLoadout['magazine'] })}
-              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs text-slate-100"
+              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:px-2 short:py-1 text-xs text-slate-100"
             >
               {MAGAZINE_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -209,10 +209,10 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               ))}
             </select>
             <span className="text-[10px] font-mono text-sky-400">{magOpt?.statTag}</span>
-            <span className="text-[10px] text-slate-400">{magOpt?.summary}</span>
+            <span className="text-[10px] text-slate-400 short:hidden">{magOpt?.summary}</span>
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 short:gap-0.5">
             <label htmlFor="att-under" className="text-[10px] font-mono uppercase text-slate-400">
               Underbarrel
             </label>
@@ -220,7 +220,7 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               id="att-under"
               value={loadout.underbarrel}
               onChange={(e) => onChange({ ...loadout, underbarrel: e.target.value as WeaponLoadout['underbarrel'] })}
-              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs text-slate-100"
+              className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:px-2 short:py-1 text-xs text-slate-100"
             >
               {UNDERBARREL_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -229,15 +229,15 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({
               ))}
             </select>
             <span className="text-[10px] font-mono text-sky-400">{underOpt?.statTag}</span>
-            <span className="text-[10px] text-slate-400">{underOpt?.summary}</span>
+            <span className="text-[10px] text-slate-400 short:hidden">{underOpt?.summary}</span>
           </div>
         </div>
 
         {/* Live Ballistic Telemetry Bars */}
-        <div className="md:col-span-3 flex flex-col justify-center gap-1.5 border-t md:border-t-0 md:border-l border-slate-800 pt-2 md:pt-0 md:pl-4">
+        <div className="md:col-span-3 short:col-span-3 flex flex-col justify-center gap-1.5 short:gap-1 border-t md:border-t-0 md:border-l short:border-t-0 short:border-l border-slate-800 pt-2 md:pt-0 md:pl-4 short:pt-0 short:pl-3">
           {statRows.map((row) => (
             <div key={row.label} className="flex flex-col gap-0.5">
-              <div className="flex justify-between text-[11px] font-mono">
+              <div className="flex justify-between text-[11px] short:text-[10px] font-mono">
                 <span className="text-slate-400">{row.label}</span>
                 <span className="text-slate-100 font-bold tabular-nums">{row.valueText}</span>
               </div>

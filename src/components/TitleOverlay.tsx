@@ -36,14 +36,14 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   serverConnected,
 }) => {
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-6 md:p-10">
-      {/* Left Third Title & Deployment Panel over negative sky space */}
-      <div className="pointer-events-auto max-w-[410px] w-full flex flex-col gap-5 mt-2 md:mt-6">
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-5 md:p-10 short:p-3 overflow-y-auto">
+      {/* Landscape-aware Title & Deployment Container */}
+      <div className="pointer-events-auto w-full flex flex-col gap-4 mt-1 md:mt-6 max-w-[410px] short:max-w-none short:mt-0 short:flex-row short:items-center short:justify-between short:gap-4 short:my-auto">
         {/* Bespoke Inline SVG Title Lockup */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 short:flex-1 short:max-w-[330px]">
           <svg
             viewBox="0 0 380 86"
-            className="w-full max-w-[360px] h-auto drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]"
+            className="w-full max-w-[360px] short:max-w-[270px] h-auto drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]"
             aria-label="IRONSHARD Tactical Arena"
           >
             <path
@@ -84,18 +84,23 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               DESTRUCTIBLE TACTICAL ARENA
             </text>
           </svg>
+          <div className="hidden short:block text-[10px] font-mono text-slate-200/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] pl-1">
+            {inputMode === 'touch'
+              ? 'Left Stick Move · Right Screen Aim · Dual-Thumb Fire & ADS'
+              : 'WASD Move · Space Eject/Parachute/Jump · E Drive · H Medkit'}
+          </div>
         </div>
 
         {/* Compact Tactical Deployment Card (solid rgba, zero backdrop-filter) */}
         <div
-          className="rounded-lg border border-slate-700/80 p-4 flex flex-col gap-3.5 shadow-2xl"
-          style={{ backgroundColor: 'rgba(13, 17, 24, 0.9)' }}
+          className="rounded-lg border border-slate-700/80 p-4 short:p-2.5 flex flex-col gap-3 short:gap-1.5 shadow-2xl w-full short:max-w-[410px]"
+          style={{ backgroundColor: 'rgba(13, 17, 24, 0.92)' }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="callsign-input" className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="callsign-input" className="text-[11px] short:text-[10px] font-mono uppercase tracking-wider text-slate-400">
               Operator Callsign
             </label>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
+            <span className="text-[11px] short:text-[10px] font-mono uppercase tracking-wider text-sky-400">
               {serverConnected ? 'NET // ONLINE' : 'NET // SYNCING'}
             </span>
           </div>
@@ -105,35 +110,35 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             maxLength={16}
             value={callsign}
             onChange={(e) => onCallsignChange(e.target.value.toUpperCase())}
-            className="w-full rounded border border-slate-700 bg-[#151b26] px-3 py-2 text-sm font-mono font-bold tracking-wider text-slate-100 focus:outline-none focus:border-sky-500"
+            className="w-full rounded border border-slate-700 bg-[#151b26] px-3 py-2 short:py-1 text-sm short:text-xs font-mono font-bold tracking-wider text-slate-100 focus:outline-none focus:border-sky-500"
             placeholder="CALLSIGN"
           />
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mode-select" className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+          <div className="grid grid-cols-2 gap-2.5 short:gap-1.5">
+            <div className="flex flex-col gap-1 short:gap-0.5">
+              <label htmlFor="mode-select" className="text-[10px] short:text-[9px] font-mono uppercase tracking-wider text-slate-400">
                 Match Mode
               </label>
               <select
                 id="mode-select"
                 value={mode}
                 onChange={(e) => onModeChange(e.target.value as GameMode)}
-                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
+                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:py-1 text-xs short:text-[11px] font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
               >
                 <option value="tdm">4v4 Squad Drop (No Respawn)</option>
                 <option value="destruction">Breacher Drop (No Respawn)</option>
               </select>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="region-select" className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+            <div className="flex flex-col gap-1 short:gap-0.5">
+              <label htmlFor="region-select" className="text-[10px] short:text-[9px] font-mono uppercase tracking-wider text-slate-400">
                 Server Region
               </label>
               <select
                 id="region-select"
                 value={region}
                 onChange={(e) => onRegionChange(e.target.value as RegionId)}
-                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
+                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:py-1 text-xs short:text-[11px] font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
               >
                 <option value="na-west">NA-West (18ms)</option>
                 <option value="na-east">NA-East (38ms)</option>
@@ -143,16 +148,16 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 items-end">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="input-select" className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+          <div className="grid grid-cols-2 gap-2.5 short:gap-1.5 items-end">
+            <div className="flex flex-col gap-1 short:gap-0.5">
+              <label htmlFor="input-select" className="text-[10px] short:text-[9px] font-mono uppercase tracking-wider text-slate-400">
                 Control Rig
               </label>
               <select
                 id="input-select"
                 value={inputMode}
                 onChange={(e) => onInputModeChange(e.target.value as InputMode)}
-                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
+                className="rounded border border-slate-700 bg-[#151b26] px-2.5 py-2 short:py-1 text-xs short:text-[11px] font-semibold text-slate-100 focus:outline-none focus:border-sky-500"
               >
                 <option value="keyboard-mouse">PC Mouse &amp; Keys</option>
                 <option value="gamepad">Console Gamepad</option>
@@ -163,7 +168,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             <button
               type="button"
               onClick={onCrossplayToggle}
-              className={`rounded border px-2.5 py-2 text-xs font-mono font-bold tracking-wide transition-colors ${
+              className={`rounded border px-2.5 py-2 short:py-1 text-xs short:text-[11px] font-mono font-bold tracking-wide transition-colors cursor-pointer ${
                 crossplayEnabled
                   ? 'border-sky-500/70 bg-sky-950/70 text-sky-200'
                   : 'border-slate-700 bg-[#151b26] text-slate-400'
@@ -178,29 +183,29 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             type="button"
             data-start="true"
             onClick={onQuickDeploy}
-            className="w-full mt-1 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black tracking-wider uppercase py-3 px-4 text-sm transition-colors shadow-lg cursor-pointer"
+            className="w-full mt-1 short:mt-0.5 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black tracking-wider uppercase py-3 short:py-2 px-4 text-sm short:text-xs transition-colors shadow-lg cursor-pointer"
           >
             Deploy to Match
           </button>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 short:gap-1.5">
             <button
               type="button"
               onClick={onJoinMatchmaking}
-              className="rounded border border-sky-600/70 bg-[#142238] hover:bg-[#1a2c47] text-sky-100 font-bold text-xs uppercase tracking-wider py-2.5 px-3 transition-colors cursor-pointer"
+              className="rounded border border-sky-600/70 bg-[#142238] hover:bg-[#1a2c47] text-sky-100 font-bold text-xs short:text-[11px] uppercase tracking-wider py-2.5 short:py-1.5 px-3 transition-colors cursor-pointer"
             >
               Ranked Queue
             </button>
             <button
               type="button"
               onClick={onOpenArmory}
-              className="rounded border border-slate-600 bg-[#1a202c] hover:bg-[#232b3b] text-slate-100 font-bold text-xs uppercase tracking-wider py-2.5 px-3 transition-colors cursor-pointer"
+              className="rounded border border-slate-600 bg-[#1a202c] hover:bg-[#232b3b] text-slate-100 font-bold text-xs short:text-[11px] uppercase tracking-wider py-2.5 short:py-1.5 px-3 transition-colors cursor-pointer"
             >
               Weapon Armory
             </button>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800">
+          <div className="flex items-center justify-between text-[11px] short:text-[9px] font-mono text-slate-400 pt-1 short:pt-0.5 border-t border-slate-800">
             <span>VANGUARD-AC v4.2 ACTIVE</span>
             <span>WEBRTC VOICE READY</span>
           </div>
@@ -208,7 +213,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
       </div>
 
       {/* Flat single-line control hint in bottom safe margin */}
-      <div className="text-center text-xs font-mono tracking-wider text-slate-200/95 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+      <div className="text-center text-xs font-mono tracking-wider text-slate-200/95 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] short:hidden">
         WASD Move · Space Eject/Parachute/Jump · E Drive Car · H Medkit · Mouse Aim/Fire · R Reload · Esc Pause
       </div>
     </div>
