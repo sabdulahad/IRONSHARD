@@ -78,6 +78,9 @@ interface PauseModalProps {
   inputMode: InputMode;
   onInputModeChange: (m: InputMode) => void;
   antiCheatReport: AntiCheatReport | null;
+  isMobile: boolean;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   onResume: () => void;
   onOpenArmory: () => void;
   onLeaveToTitle: () => void;
@@ -87,6 +90,9 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   inputMode,
   onInputModeChange,
   antiCheatReport,
+  isMobile,
+  isFullscreen,
+  onToggleFullscreen,
   onResume,
   onOpenArmory,
   onLeaveToTitle,
@@ -97,9 +103,21 @@ export const PauseModal: React.FC<PauseModalProps> = ({
         className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-slate-700 p-6 short:p-3.5 flex flex-col gap-4 short:gap-2.5 shadow-2xl"
         style={{ backgroundColor: 'rgba(13, 17, 24, 0.96)' }}
       >
-        <div>
-          <div className="text-[11px] font-mono uppercase tracking-widest text-amber-400">Match Suspended</div>
-          <h2 className="text-2xl short:text-lg font-black text-slate-100 uppercase">Tactical Pause</h2>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-mono uppercase tracking-widest text-amber-400">Match Suspended</div>
+            <h2 className="text-2xl short:text-lg font-black text-slate-100 uppercase">Tactical Pause</h2>
+          </div>
+          {isMobile && (
+            <button
+              type="button"
+              data-testid="pause-fullscreen-button"
+              onClick={onToggleFullscreen}
+              className="rounded border border-sky-500/70 bg-sky-950/60 hover:bg-sky-900/60 text-sky-200 font-mono font-bold text-[10px] uppercase tracking-wider px-2.5 py-1.5 cursor-pointer"
+            >
+              {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">

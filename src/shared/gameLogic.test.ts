@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeWeaponStats, DEFAULT_LOADOUT, sanitizeLoadout } from './weapons.ts';
+import { detectPlatformFromProbe } from './platform.ts';
 import {
   applyDamageToModularCell,
   getCellWorldBounds,
@@ -437,3 +438,66 @@ test('GameServer cleans up previous room on Play Again quick_deploy and ignores 
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('detectPlatformFromProbe identifies mobile browsers across landscape, desktop-site mode, and iPadOS without false positives on PC', () => {
+  // Android Chrome portrait/landscape
+  const android = detectPlatformFromProbe({
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36',
+    platform: 'Linux armv81',
+    maxTouchPoints: 5,
+    hasTouchEvent: true,
+    userAgentDataMobile: true,
+    coarsePointer: true,
+    anyCoarsePointer: true,
+    hoverNone: true,
+    innerWidth: 844,
+    innerHeight: 390,
+  });
+  assert.deepEqual(android, { isMobile: true, platform: 'mobile', inputMode: 'touch' });
+
+  // Android Chrome with "Desktop site" checked (Linux x86_64 UA + wide 980px+ layout + coarse/hover:none)
+  const androidDesktopSite = detectPlatformFromProbe({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+    platform: 'Linux x86_64',
+    maxTouchPoints: 5,
+    hasTouchEvent: true,
+    userAgentDataMobile: false,
+    coarsePointer: true,
+    anyCoarsePointer: true,
+    hoverNone: true,
+    innerWidth: 1280,
+    innerHeight: 900,
+  });
+  assert.deepEqual(androidDesktopSite, { isMobile: true, platform: 'mobile', inputMode: 'touch' });
+
+  // iPadOS Desktop UA
+  const ipad = detectPlatformFromProbe({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+    platform: 'MacIntel',
+    maxTouchPoints: 5,
+    hasTouchEvent: true,
+    userAgentDataMobile: false,
+    coarsePointer: true,
+    anyCoarsePointer: true,
+    hoverNone: true,
+    innerWidth: 1366,
+    innerHeight: 1024,
+  });
+  assert.deepEqual(ipad, { isMobile: true, platform: 'mobile', inputMode: 'touch' });
+
+  // Standard Desktop PC
+  const desktop = detectPlatformFromProbe({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36',
+    platform: 'Win32',
+    maxTouchPoints: 0,
+    hasTouchEvent: false,
+    userAgentDataMobile: false,
+    coarsePointer: false,
+    anyCoarsePointer: false,
+    hoverNone: false,
+    innerWidth: 1440,
+    innerHeight: 900,
+  });
+  assert.deepEqual(desktop, { isMobile: false, platform: 'pc', inputMode: 'keyboard-mouse' });
+});
+

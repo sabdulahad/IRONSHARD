@@ -20,6 +20,7 @@ import type {
   TeamId,
   WeaponLoadout,
 } from './shared/types.ts';
+import { detectBrowserPlatform } from './shared/platform.ts';
 import { DEFAULT_LOADOUT } from './shared/weapons.ts';
 
 type AppState = 'title' | 'playing' | 'paused' | 'gameover';
@@ -60,20 +61,8 @@ const INITIAL_TELEMETRY: HudTelemetry = {
   pointerLocked: false,
 };
 
-function detectInitialPlatform(): { platform: PlatformKind; inputMode: InputMode } {
-  if (typeof window === 'undefined') {
-    return { platform: 'pc', inputMode: 'keyboard-mouse' };
-  }
-  const hasTouch =
-    navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches === true;
-  if (hasTouch && (window.innerWidth < 1100 || window.innerHeight < 620)) {
-    return { platform: 'mobile', inputMode: 'touch' };
-  }
-  return { platform: 'pc', inputMode: 'keyboard-mouse' };
-}
-
 export default function App() {
-  const initialPlat = detectInitialPlatform();
+  const initialPlat = detectBrowserPlatform();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<ArenaEngine | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -93,6 +82,8 @@ export default function App() {
   const [callsign, setCallsign] = useState<string>('VANGUARD-7');
   const [mode, setMode] = useState<GameMode>('tdm');
   const [region, setRegion] = useState<RegionId>('na-west');
+  const [isMobile, setIsMobile] = useState<boolean>(initialPlat.isMobile);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [platform, setPlatform] = useState<PlatformKind>(initialPlat.platform);
   const [inputMode, setInputMode] = useState<InputMode>(initialPlat.inputMode);
   const [crossplayEnabled, setCrossplayEnabled] = useState<boolean>(true);
@@ -118,26 +109,50 @@ export default function App() {
   appStateRef.current = appState;
   const armoryOpenRef = useRef<boolean>(armoryOpen);
   armoryOpenRef.current = armoryOpen;
+  const inputModeRef = useRef<InputMode>(inputMode);
+  inputModeRef.current = inputMode;
   const manualInputOverrideRef = useRef<boolean>(false);
 
   useEffect(() => {
     const syncResponsiveTouch = (fromTouch = false) => {
+      const detected = detectBrowserPlatform();
+      if (detected.isMobile || fromTouch) {
+        setIsMobile(true);
+      }
       if (manualInputOverrideRef.current) return;
-      const detected = detectInitialPlatform();
-      if (detected.inputMode === 'touch' || (fromTouch && (window.innerWidth < 1100 || window.innerHeight < 620))) {
+      if (detected.isMobile || fromTouch) {
         setPlatform('mobile');
         setInputMode('touch');
       }
     };
     const onResize = () => syncResponsiveTouch(false);
     const onFirstTouch = () => syncResponsiveTouch(true);
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') syncResponsiveTouch(true);
+    };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     window.addEventListener('touchstart', onFirstTouch, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       window.removeEventListener('touchstart', onFirstTouch);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(document.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    syncFs();
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
     };
   }, []);
 
@@ -219,6 +234,7 @@ export default function App() {
       },
     });
     engineRef.current = engine;
+    engine.setInputMode(inputModeRef.current);
     engine.setMode(armoryOpenRef.current ? 'armory' : appStateRef.current);
 
     const voice = new VoiceChatManager(
@@ -469,6 +485,41 @@ export default function App() {
     soundEngine.playRadioSquelch(next);
   };
 
+  const handleToggleFullscreen = useCallback(async () => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const root = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+    try {
+      if (active) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } else {
+        if (root.requestFullscreen) {
+          try {
+            await root.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+          } catch {
+            await root.requestFullscreen();
+          }
+        } else if (root.webkitRequestFullscreen) {
+          await root.webkitRequestFullscreen();
+        }
+        const ori = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
+        await ori?.lock?.('landscape').catch(() => {});
+      }
+    } catch {
+      // Safe fallback when fullscreen API is restricted (e.g. iOS Safari or sandboxed iframe)
+      window.scrollTo(0, 1);
+    }
+  }, []);
+
   const handleLoadoutChange = useCallback(
     (nextLoadout: WeaponLoadout) => {
       setLoadout(nextLoadout);
@@ -534,6 +585,9 @@ export default function App() {
             setArmoryOpen(true);
           }}
           serverConnected={serverConnected}
+          isMobile={isMobile}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
         />
       )}
 
@@ -546,6 +600,9 @@ export default function App() {
           loadout={loadout}
           killFeed={killFeed}
           inputMode={inputMode}
+          isMobile={isMobile}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
           audioMuted={audioMuted}
           voiceMuted={!voiceOpenMic && !voiceSpeaking}
           voiceSpeaking={voiceSpeaking}
@@ -606,6 +663,9 @@ export default function App() {
           inputMode={inputMode}
           onInputModeChange={handleInputModeChange}
           antiCheatReport={antiCheatReport}
+          isMobile={isMobile}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
           onResume={() => {
             setAppState('playing');
             engineRef.current?.setMode('playing');

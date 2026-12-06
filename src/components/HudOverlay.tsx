@@ -23,6 +23,9 @@ interface HudOverlayProps {
   loadout: WeaponLoadout;
   killFeed: KillFeedItem[];
   inputMode: InputMode;
+  isMobile: boolean;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   audioMuted: boolean;
   voiceMuted: boolean;
   voiceSpeaking: boolean;
@@ -86,6 +89,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   loadout,
   killFeed,
   inputMode,
+  isMobile,
+  isFullscreen,
+  onToggleFullscreen,
   audioMuted,
   voiceMuted,
   voiceSpeaking,
@@ -820,6 +826,32 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       {showCombatHud && (
         <div className="fixed top-2 right-2.5 md:top-4 md:right-4 flex flex-col items-end gap-1 md:gap-2 z-20 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-1 md:gap-1.5">
+            {isMobile && (
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="hud-fullscreen-button"
+                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                onPointerDown={stopBtnPointer}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleFullscreen();
+                }}
+                className={`${isTouch ? 'w-7 h-7' : 'w-8 h-8 md:w-9 md:h-9'} rounded border flex items-center justify-center cursor-pointer touch-none ${
+                  isFullscreen ? 'border-sky-400 text-sky-300' : 'border-slate-700 text-slate-200 hover:border-sky-500'
+                }`}
+                style={{ backgroundColor: 'rgba(13, 17, 24, 0.84)' }}
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  {isFullscreen ? (
+                    <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" strokeLinecap="round" strokeLinejoin="round" />
+                  ) : (
+                    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                  )}
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               tabIndex={-1}

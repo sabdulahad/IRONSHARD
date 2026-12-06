@@ -17,6 +17,9 @@ interface TitleOverlayProps {
   onJoinMatchmaking: () => void;
   onOpenArmory: () => void;
   serverConnected: boolean;
+  isMobile: boolean;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
@@ -34,6 +37,9 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   onJoinMatchmaking,
   onOpenArmory,
   serverConnected,
+  isMobile,
+  isFullscreen,
+  onToggleFullscreen,
 }) => {
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-5 md:p-10 short:p-3 overflow-y-auto">
@@ -89,6 +95,24 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               ? 'Left Stick Move · Right Screen Aim · Dual-Thumb Fire & ADS'
               : 'WASD Move · Space Eject/Parachute/Jump · E Drive · H Medkit'}
           </div>
+          {isMobile && (
+            <button
+              type="button"
+              data-testid="mobile-fullscreen-button"
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              onClick={onToggleFullscreen}
+              className="self-start mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded border border-sky-400/75 bg-slate-950/85 hover:bg-slate-900 text-sky-200 text-[11px] font-mono font-bold uppercase tracking-wider shadow-lg cursor-pointer touch-none active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                {isFullscreen ? (
+                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" strokeLinecap="round" strokeLinejoin="round" />
+                ) : (
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                )}
+              </svg>
+              <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}</span>
+            </button>
+          )}
         </div>
 
         {/* Compact Tactical Deployment Card (solid rgba, zero backdrop-filter) */}
@@ -214,7 +238,9 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
 
       {/* Flat single-line control hint in bottom safe margin */}
       <div className="text-center text-xs font-mono tracking-wider text-slate-200/95 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] short:hidden">
-        WASD Move · Space Eject/Parachute/Jump · E Drive Car · H Medkit · Mouse Aim/Fire · R Reload · Esc Pause
+        {inputMode === 'touch'
+          ? 'Left Stick Move · Right Screen Aim · Dual-Thumb Fire & ADS · Tap Fullscreen Above'
+          : 'WASD Move · Space Eject/Parachute/Jump · E Drive Car · H Medkit · Mouse Aim/Fire · R Reload · Esc Pause'}
       </div>
     </div>
   );
